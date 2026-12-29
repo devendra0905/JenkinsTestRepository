@@ -1,4 +1,4 @@
-FROM tomcat:10.1-jdk21-temurin
+FROM tomcat:9.0-jdk21-temurin
 
 # Clean default Tomcat webapps
 RUN rm -rf /usr/local/tomcat/webapps/*
