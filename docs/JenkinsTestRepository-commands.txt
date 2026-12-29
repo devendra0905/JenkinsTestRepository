@@ -75,7 +75,7 @@ sudo systemctl restart jenkins
 git status
 git branch
 git pull origin master
-git add pom.xml Jenkinsfile RELEASE_NOTES.md JenkinsTestRepository-commands.txt
+git add pom.xml Jenkinsfile releasenotes.md README.md docs/JenkinsTestRepository-commands.txt
 git commit -m "docs: update release notes and add complete command log"
 git push origin master
 
@@ -118,3 +118,39 @@ sudo systemctl list-timers --all
 # Verify CPU & RAM recovery
 top -b -n 1 | head -n 15
 free -h
+
+# ------------------------------------------------------------------------------
+# 9. Multi-Environment Docker Deployment & Troubleshooting
+# ------------------------------------------------------------------------------
+# Remove old/conflicting containers manually (if port is already in use)
+docker rm -f jenkinsdemo-container
+docker rm -f jenkinsdemo-dev
+
+# Check running Docker containers & port mappings
+docker ps
+docker ps -a
+
+# Inspect dynamic environment variables passed to running containers
+docker exec jenkinsdemo-staging env | grep APP_
+docker exec jenkinsdemo-prod env | grep APP_
+
+# View Tomcat container logs (useful for 404 or startup debugging)
+docker logs jenkinsdemo-staging
+docker logs jenkinsdemo-prod
+
+# Manual Docker Build & Run (same commands used inside Jenkinsfile)
+docker build -t jenkinsdemo-app:latest .
+
+# Staging deployment (Host Port 8086 -> Container Port 8080)
+docker stop jenkinsdemo-staging || true
+docker rm jenkinsdemo-staging || true
+docker run -d --name jenkinsdemo-staging -p 8086:8080 -e APP_ENV=Staging -e APP_PORT=8086 jenkinsdemo-app:latest
+
+# Prod deployment (Host Port 8087 -> Container Port 8080)
+docker stop jenkinsdemo-prod || true
+docker rm jenkinsdemo-prod || true
+docker run -d --name jenkinsdemo-prod -p 8087:8080 -e APP_ENV=Prod -e APP_PORT=8087 jenkinsdemo-app:latest
+
+# Verify live endpoints from EC2 terminal
+curl -I http://localhost:8086/
+curl -I http://localhost:8087/
