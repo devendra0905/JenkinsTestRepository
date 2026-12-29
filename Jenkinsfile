@@ -42,11 +42,27 @@ pipeline {
                 archiveArtifacts artifacts: 'target/*.war', fingerprint: true
             }
         }
+
+        stage('Docker Build') {
+            steps {
+                sh 'docker build -t jenkinsdemo-app:${BUILD_NUMBER} -t jenkinsdemo-app:latest .'
+            }
+        }
+
+        stage('Docker Deploy') {
+            steps {
+                sh '''
+                    docker stop jenkinsdemo-container || true
+                    docker rm jenkinsdemo-container || true
+                    docker run -d --name jenkinsdemo-container -p 8085:8080 jenkinsdemo-app:latest
+                '''
+            }
+        }
     }
 
     post {
         success {
-            echo "Build succeeded for ${params.ENVIRONMENT}! WAR file archived."
+            echo "Build & Deploy succeeded for ${params.ENVIRONMENT}! App running on port 8085."
         }
         failure {
             echo 'Build failed. Check console output.'
