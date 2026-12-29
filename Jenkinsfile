@@ -2,12 +2,22 @@ pipeline {
     agent any
 
     parameters {
-        choice(name: 'ENVIRONMENT', choices: ['dev', 'staging', 'prod'], description: 'Target environment select karo')
+        choice(name: 'ENVIRONMENT', choices: ['Dev', 'Staging', 'Prod'], description: 'Select target environment')
         string(name: 'BRANCH_NAME', defaultValue: 'master', description: 'Git branch to build')
-        booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Unit tests skip karne hain?')
+        booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip unit tests during build?')
     }
 
     stages {
+        stage('Build Info') {
+            steps {
+                wrap([$class: 'BuildUser']) {
+                    echo "Triggered by User: ${env.BUILD_USER ?: 'Automated/Webhook'}"
+                    echo "User ID: ${env.BUILD_USER_ID ?: 'N/A'}"
+                    echo "User Email: ${env.BUILD_USER_EMAIL ?: 'Not configured'}"
+                }
+            }
+        }
+
         stage('Checkout') {
             steps {
                 echo "Building branch: ${params.BRANCH_NAME} for environment: ${params.ENVIRONMENT}"
