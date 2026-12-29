@@ -3,8 +3,8 @@ pipeline {
 
     parameters {
         choice(name: 'ENVIRONMENT', choices: ['Staging', 'Prod'], description: 'Select target environment')
-        string(name: 'BRANCH_NAME', defaultValue: 'master', description: 'Git branch to build (used when ROLLBACK_TAG is empty)')
-        string(name: 'ROLLBACK_TAG', defaultValue: '', description: 'Optional: Enter master rollback tag (e.g. master_stable_2026-12-27_18-49). Leave blank to deploy from BRANCH_NAME.')
+        string(name: 'BRANCH_NAME', defaultValue: 'master', description: 'Git branch to build')
+        string(name: 'ROLLBACK_TAG', defaultValue: '', description: 'Optional: Master rollback tag to build(Example: master_stable_2026-12-27_18-49).')
         booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip unit tests during build?')
     }
 
