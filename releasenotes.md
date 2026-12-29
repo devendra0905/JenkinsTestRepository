@@ -4,6 +4,12 @@
 
 **Date** - **30 December 2026**
 
+- Added PR validation caller workflow (`.github/workflows/ci-pr-check.yaml`) referencing `CentralGitHubWorkflow/.github/workflows/central-java-docker-ci.yaml@master` for `release` → `master` pull requests.
+- Automated Maven WAR packaging (`mvn clean package -DskipTests`) and Docker image build verification on GitHub-hosted runners before merging into `master`.
+
+---
+**Date** - **30 December 2026**
+
 **Summary**: Split automated CI/CD and manual rollback pipelines (`JenkinsTest-Auto-CICD` and `JenkinsTest-Manual-Deploy`), added `master_stable_*` rollback tag validation, resolved production port conflict, and implemented automated Docker image cleanup.
 
 Changes & Completed Tasks
