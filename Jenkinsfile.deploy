@@ -1,13 +1,10 @@
 pipeline {
     agent any
 
-    environment {
-        BRANCH_NAME = 'master'
-    }
-
     parameters {
         choice(name: 'ENVIRONMENT', choices: ['Staging', 'Prod'], description: 'Select target environment')
-        string(name: 'ROLLBACK_TAG', defaultValue: '', description: 'Optional: Enter master rollback tag (e.g. master_stable_2026-12-27_18-49). Leave blank to deploy from master.')
+        string(name: 'BRANCH_NAME', defaultValue: 'master', description: 'Git branch to build (used when ROLLBACK_TAG is empty)')
+        string(name: 'ROLLBACK_TAG', defaultValue: '', description: 'Optional: Enter master rollback tag (e.g. master_stable_2026-12-27_18-49). Leave blank to deploy from BRANCH_NAME.')
         booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip unit tests during build?')
     }
 
@@ -30,7 +27,7 @@ pipeline {
                         error "Invalid tag! Only master rollback tags (master_stable_*) are allowed."
                     }
 
-                    def targetRef = rollbackTag ?: env.BRANCH_NAME
+                    def targetRef = rollbackTag ?: params.BRANCH_NAME.trim()
                     echo "Deploying to ${params.ENVIRONMENT} using ref: ${targetRef}"
                     checkout([
                         $class: 'GitSCM',
@@ -82,7 +79,7 @@ pipeline {
 
     post {
         success {
-            echo "Build & Deploy succeeded for ${params.ENVIRONMENT} (${params.ROLLBACK_TAG?.trim() ?: env.BRANCH_NAME})!"
+            echo "Build & Deploy succeeded for ${params.ENVIRONMENT} (${params.ROLLBACK_TAG?.trim() ?: params.BRANCH_NAME.trim()})!"
         }
         failure {
             echo 'Build failed. Check console output.'
