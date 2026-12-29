@@ -52,7 +52,7 @@ pipeline {
         stage('Docker Deploy') {
             steps {
                 script {
-                    def port = params.ENVIRONMENT == 'Prod' ? '8087' : (params.ENVIRONMENT == 'Staging' ? '8086')
+                    def port = params.ENVIRONMENT == 'Prod' ? '8087' : '8086'
                     def containerName = "jenkinsdemo-${params.ENVIRONMENT.toLowerCase()}"
                     sh """
                         docker stop ${containerName} || true
