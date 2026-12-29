@@ -1,1 +1,120 @@
+# ==============================================================================
+# JenkinsTestRepository - Complete End-to-End Command Log & Reference
+# Date: 2026-12-29
+# Host: master-ec2-instance (Amazon Linux)
+# ==============================================================================
 
+# ------------------------------------------------------------------------------
+# 1. System Info, Ports & Running Services Check
+# ------------------------------------------------------------------------------
+hostname
+whoami
+sudo ss -tulpn
+systemctl list-units --type=service --state=running
+sudo journalctl -xeu jenkins.service -n 30 --no-pager
+
+# ------------------------------------------------------------------------------
+# 2. Java 21 & Maven Installation / Verification
+# ------------------------------------------------------------------------------
+sudo dnf update -y
+sudo dnf install -y java-21-amazon-corretto-devel maven git
+sudo alternatives --config java
+java -version
+mvn -version
+git --version
+
+# ------------------------------------------------------------------------------
+# 3. Jenkins Installation & Port Configuration (8080 -> 8082)
+# ------------------------------------------------------------------------------
+sudo wget -O /etc/yum.repos.d/jenkins.repo https://pkg.jenkins.io/redhat-stable/jenkins.repo
+sudo rpm --import https://pkg.jenkins.io/redhat-stable/jenkins.io-2023.key
+sudo dnf install -y jenkins
+sudo systemctl enable jenkins
+
+# Configure port 8082 via systemd override (recommended over editing unit file)
+sudo mkdir -p /etc/systemd/system/jenkins.service.d
+sudo vim /etc/systemd/system/jenkins.service.d/override.conf
+# Content inside override.conf:
+# [Service]
+# Environment="JENKINS_PORT=8082"
+
+# Alternative method:
+# sudo systemctl edit jenkins
+
+# Reload systemd, start/restart Jenkins & verify port 8082
+sudo systemctl daemon-reload
+sudo systemctl restart jenkins
+sudo systemctl status jenkins --no-pager
+sudo ss -tulpn | grep 8082
+
+# Get Jenkins initial admin password for web setup wizard
+sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+
+# ------------------------------------------------------------------------------
+# 4. Jenkins Workspace & Maven Build Verification
+# ------------------------------------------------------------------------------
+# Executed automatically by Jenkinsfile during Build stage:
+mvn clean package
+mvn clean package -DskipTests
+
+# Optional: inspect workspace and generated WAR artifact on host
+sudo ls -la /var/lib/jenkins/workspace/JenkinsTest-CI/
+sudo ls -lh /var/lib/jenkins/workspace/JenkinsTest-CI/target/ebdemo.war
+
+# ------------------------------------------------------------------------------
+# 5. Jenkins Logs & Useful Management Commands
+# ------------------------------------------------------------------------------
+sudo journalctl -u jenkins -n 50 --no-pager
+sudo systemctl stop jenkins
+sudo systemctl start jenkins
+sudo systemctl restart jenkins
+
+# ------------------------------------------------------------------------------
+# 6. Git Commands (Update Repo with Release Notes & Command Log)
+# ------------------------------------------------------------------------------
+git status
+git branch
+git pull origin master
+git add pom.xml Jenkinsfile RELEASE_NOTES.md JenkinsTestRepository-commands.txt
+git commit -m "docs: update release notes and add complete command log"
+git push origin master
+
+# ------------------------------------------------------------------------------
+# 7. Kubernetes & ArgoCD Quick Health Check (Same Cluster)
+# ------------------------------------------------------------------------------
+kubectl get nodes -o wide
+kubectl get pods -A
+kubectl get svc -n argocd
+
+# ------------------------------------------------------------------------------
+# 8. High CPU & Cryptominer Malware Investigation (Exposed Redis Container)
+# ------------------------------------------------------------------------------
+top
+ps -ef | grep -E "syscache|sc-node"
+ls -la /proc/32382/exe /proc/31979/exe
+ls -la /proc/32382/cwd /proc/31979/cwd
+
+# Check running Docker containers & processes inside
+docker ps
+docker ps -a
+docker top my-redis
+
+# Stop & remove infected Redis container
+docker stop my-redis
+docker rm -f my-redis
+
+# Verify malware processes are gone
+ps -ef | grep -E "syscache|sc-node"
+
+# Check & remove infected Docker volume
+docker volume ls
+docker volume rm root_redis-data
+
+# Persistence & cron checks (verify no backdoor scheduled tasks)
+crontab -l
+sudo ls -la /etc/cron* /var/spool/cron/
+sudo systemctl list-timers --all
+
+# Verify CPU & RAM recovery
+top -b -n 1 | head -n 15
+free -h
