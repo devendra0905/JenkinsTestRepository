@@ -58,8 +58,8 @@ mvn clean package
 mvn clean package -DskipTests
 
 # Optional: inspect workspace and generated WAR artifact on host
-sudo ls -la /var/lib/jenkins/workspace/JenkinsTest-CI/
-sudo ls -lh /var/lib/jenkins/workspace/JenkinsTest-CI/target/ebdemo.war
+sudo ls -la /var/lib/jenkins/workspace/JenkinsTest-Auto-CICD/
+sudo ls -lh /var/lib/jenkins/workspace/JenkinsTest-Auto-CICD/target/ebdemo.war
 
 # ------------------------------------------------------------------------------
 # 5. Jenkins Logs & Useful Management Commands
