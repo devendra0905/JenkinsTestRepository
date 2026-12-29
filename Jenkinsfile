@@ -62,10 +62,11 @@ pipeline {
                 }
             }
         }
+    }
 
     post {
         success {
-            echo "Build & Deploy succeeded for ${params.ENVIRONMENT}! App running on port 8085."
+            echo "Build & Deploy succeeded for ${params.ENVIRONMENT}!"
         }
         failure {
             echo 'Build failed. Check console output.'
