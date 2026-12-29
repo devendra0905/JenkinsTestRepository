@@ -1,0 +1,13 @@
+name: CI PR Validation
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened]
+
+jobs:
+  call-central-ci:
+    uses: devendra0905/CentralGitHubWorkflow/.github/workflows/central-java-docker-ci.yaml@master
+    with:
+      java-version: '21'
+      image-name: 'jenkinsdemo-pr-check'
