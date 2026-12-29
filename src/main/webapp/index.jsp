@@ -1,5 +1,11 @@
+<%
+    String env = System.getenv("APP_ENV");
+    String port = System.getenv("APP_PORT");
+    if (env == null) env = "Dev";
+    if (port == null) port = "8085";
+%>
 <html>
 <body>
-<h2>jenkins fixed v2.0 and fixed 1 error on database !!!</h2>
+    <h2>Build & Deploy succeeded for <%= env %>! App is running on port <%= port %></h2>
 </body>
 </html>

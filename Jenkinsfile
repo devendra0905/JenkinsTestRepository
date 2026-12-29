@@ -51,14 +51,17 @@ pipeline {
 
         stage('Docker Deploy') {
             steps {
-                sh '''
-                    docker stop jenkinsdemo-container || true
-                    docker rm jenkinsdemo-container || true
-                    docker run -d --name jenkinsdemo-container -p 8085:8080 jenkinsdemo-app:latest
-                '''
+                script {
+                    def port = params.ENVIRONMENT == 'Prod' ? '8087' : (params.ENVIRONMENT == 'Staging' ? '8086' : '8085')
+                    def containerName = "jenkinsdemo-${params.ENVIRONMENT.toLowerCase()}"
+                    sh """
+                        docker stop ${containerName} || true
+                        docker rm ${containerName} || true
+                        docker run -d --name ${containerName} -p ${port}:8080 -e APP_ENV=${params.ENVIRONMENT} -e APP_PORT=${port} jenkinsdemo-app:latest
+                    """
+                }
             }
         }
-    }
 
     post {
         success {
