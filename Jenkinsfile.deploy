@@ -1,0 +1,82 @@
+pipeline {
+    agent any
+
+    parameters {
+        choice(name: 'ENVIRONMENT', choices: ['Staging', 'Prod'], description: 'Select target environment')
+        string(name: 'GIT_REF', defaultValue: 'master', description: 'Enter Git branch (e.g. master) or rollback tag (e.g. master_stable_2026-12-27_18-49)')
+        booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip unit tests during build?')
+    }
+
+    stages {
+        stage('Build Info') {
+            steps {
+                wrap([$class: 'BuildUser']) {
+                    echo "Triggered by User: ${env.BUILD_USER ?: 'Automated/Webhook'}"
+                    echo "User ID: ${env.BUILD_USER_ID ?: 'N/A'}"
+                    echo "User Email: ${env.BUILD_USER_EMAIL ?: 'Not configured'}"
+                }
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                script {
+                    def targetRef = params.GIT_REF.trim()
+                    echo "Building ref: ${targetRef} for environment: ${params.ENVIRONMENT}"
+                    checkout([
+                        $class: 'GitSCM',
+                        branches: [[name: targetRef]],
+                        userRemoteConfigs: [[url: 'https://github.com/devendra0905/JenkinsTestRepository.git']]
+                    ])
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                script {
+                    if (params.SKIP_TESTS) {
+                        sh 'mvn clean package -DskipTests'
+                    } else {
+                        sh 'mvn clean package'
+                    }
+                }
+            }
+        }
+
+        stage('Archive Artifact') {
+            steps {
+                archiveArtifacts artifacts: 'target/*.war', fingerprint: true
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh 'docker build -t jenkinsdemo-app:${BUILD_NUMBER} -t jenkinsdemo-app:latest .'
+            }
+        }
+
+        stage('Docker Deploy') {
+            steps {
+                script {
+                    def port = params.ENVIRONMENT == 'Prod' ? '8087' : '8086'
+                    def containerName = "jenkinsdemo-${params.ENVIRONMENT.toLowerCase()}"
+                    sh """
+                        docker stop ${containerName} || true
+                        docker rm ${containerName} || true
+                        docker run -d --name ${containerName} -p ${port}:8080 -e APP_ENV=${params.ENVIRONMENT} -e APP_PORT=${port} jenkinsdemo-app:latest
+                    """
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Build & Deploy succeeded for ${params.ENVIRONMENT} using ref: ${params.GIT_REF}!"
+        }
+        failure {
+            echo 'Build failed. Check console output.'
+        }
+    }
+}
