@@ -2,9 +2,30 @@
 
 ## Release Notes
 
+**Date** - **30 December 2026**
+
+**Summary**: Split automated CI/CD and manual rollback pipelines (`JenkinsTest-Auto-CICD` and `JenkinsTest-Manual-Deploy`), added `master_stable_*` rollback tag validation, resolved production port conflict, and implemented automated Docker image cleanup.
+
+Changes & Completed Tasks
+- **CI/CD Pipeline Restructuring (`Jenkinsfile` & `Jenkinsfile.deploy`):**
+  - Split automation and manual deployments into two dedicated pipelines:
+    - **`JenkinsTest-Auto-CICD`** (root `Jenkinsfile`): Automated CI/CD triggered via GitHub Webhook on push to `master`. Preserved build history, `GitHub Hook Log`, and artifact archival (`jenkinsdemo.war`).
+    - **`JenkinsTest-Manual-Deploy`** (`Jenkinsfile.deploy`): Manual deployment and rollback pipeline (webhook disabled to prevent container race conditions on Staging).
+  - Updated build parameters and rollback logic:
+    - Kept `ENVIRONMENT` (`Staging`, `Production`), `BRANCH_NAME` (default: `master`), and `SKIP_TESTS`.
+    - Added optional **`ROLLBACK_TAG`** parameter in `Jenkinsfile.deploy`: deploys from `BRANCH_NAME` when blank, or checks out a specific snapshot restricted strictly to verified **`master_stable_*`** tags.
+  - Added clean UI descriptions to both Jenkins pipeline dashboards for quick identification.
+- **Docker Cleanup & Troubleshooting:**
+  - Resolved port conflict error (`Bind for 0.0.0.0:8087 failed: port is already allocated`) caused by a naming mismatch between legacy container `jenkinsdemo-prod` and `jenkinsdemo-production`.
+  - Updated dynamic container mapping to match `ENVIRONMENT` (`Staging` → `8086` / `jenkinsdemo-staging`, `Production` → `8087` / `jenkinsdemo-production`).
+  - Added a `post { always { ... } }` cleanup block to both `Jenkinsfile` and `Jenkinsfile.deploy` to run `docker image prune -f` and retain only the **latest 3 numbered `jenkinsdemo-app` images** (plus `:latest`), preventing disk buildup on EC2.
+  - Verified EC2 disk utilization via `df -h` (root volume `/dev/nvme0n1p1` at **43% used / 12G free**; EFS mounted at `/mnt/efs/fs1`) and audited Docker space usage via `docker system df`.
+  - Verified both pipelines succeed cleanly for **Staging (`8086`)** and **Production (`8087`)**.
+
+---
 **Date** - **29 December 2026**
 
-**Summary**: Set up and configured Jenkins CI/CD server on `master-ec2-instance`, resolved security and compatibility issues, and built a parameterized multi-environment Docker deployment pipeline for `ebdemo.war` (`jenkinsdemo-app`).
+**Summary**: Set up and configured Jenkins CI/CD server on `master-ec2-instance`, resolved security and compatibility issues, and built a parameterized multi-environment Docker deployment pipeline for `jenkinsdemo.war` (`jenkinsdemo-app`).
 
 Changes & Completed Tasks
 - **Infrastructure & Security Remediation:**
@@ -23,15 +44,11 @@ Changes & Completed Tasks
   - Fixed invalid closing XML tag in `src/main/webapp/WEB-INF/web.xml` that caused Tomcat 404 startup failure.
   - Switched base image in `Dockerfile` to `tomcat:9.0-jdk21-temurin` for compatibility with the existing `web.xml` DTD.
   - Updated `src/main/webapp/index.jsp` to dynamically read `APP_ENV` and `APP_PORT` environment variables from Docker containers.
-- **CI/CD Pipeline (`Jenkinsfile`):**
+- **Initial CI/CD Pipeline Setup (`Jenkinsfile`):**
   - Created a declarative Jenkins pipeline with stages: `Build Info`, `Checkout`, `Build`, `Archive Artifact`, `Docker Build`, and `Docker Deploy`.
-  - Added build parameters:
-    - `ENVIRONMENT` (`Staging`, `Prod`)
-    - `BRANCH_NAME` (default: `master`)
-    - `SKIP_TESTS` (boolean checkbox)
+  - Added initial build parameters (`ENVIRONMENT`, `BRANCH_NAME`, `SKIP_TESTS`).
   - Integrated `BuildUser` wrapper to log executor name, user ID, and email address.
-  - Configured dynamic port and container mapping (`Staging` → `8086` / `jenkinsdemo-staging`, `Prod` → `8087` / `jenkinsdemo-prod`).
-  - Verified clean build, artifact archival (`target/ebdemo.war`), automated CI builds, and live multi-environment deployments.
+  - Verified clean build, artifact archival, automated CI builds, and live multi-environment deployments.
 
 ---
 **Date** - **21 December 2026**
@@ -40,11 +57,10 @@ Changes & Completed Tasks
 - Configured standard branches (`master`, `release`) and automated GitHub Pages deployment.
 - Pre-configured centralized, reusable GitHub Actions workflows connected to `CentralGitHubWorkflow`.
 
------
+---
 **Date** - **02 February 2025**
 
 - Sample Java Maven web application used for practicing Jenkins CI/CD builds.
 
 ---
-
 For any query, please contact: [singh.devops2107@gmail.com](mailto:singh.devops2107@gmail.com)
