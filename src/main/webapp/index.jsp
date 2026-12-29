@@ -1,8 +1,8 @@
 <%
     String env = System.getenv("APP_ENV");
     String port = System.getenv("APP_PORT");
-    if (env == null) env = "Dev";
-    if (port == null) port = "8085";
+    if (env == null || env.isEmpty()) env = "Unknown";
+    if (port == null || port.isEmpty()) port = "Unknown";
 %>
 <html>
 <body>
