@@ -6,6 +6,6 @@
 %>
 <html>
 <body>
-    <h2>Build & Deploy succeeded for <%= env %>! App is running on port <%= port %></h2>
+    <h2>Build & Deploy succeeded on <%= env %>! App is running on port <%= port %></h2>
 </body>
 </html>
