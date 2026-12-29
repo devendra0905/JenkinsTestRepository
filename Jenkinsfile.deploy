@@ -78,6 +78,18 @@ pipeline {
     }
 
     post {
+        always {
+            sh '''
+                # Remove dangling/unused build cache layers
+                docker image prune -f
+
+                # Keep only the latest 3 numbered jenkinsdemo-app images
+                OLD_IMAGES=$(docker images --format "{{.Repository}}:{{.Tag}}" | grep "^jenkinsdemo-app:[0-9]" | sort -t: -k2 -nr | tail -n +4)
+                if [ -n "$OLD_IMAGES" ]; then
+                    docker rmi $OLD_IMAGES || true
+                fi
+            '''
+        }
         success {
             echo "Build & Deploy succeeded for ${params.ENVIRONMENT} (${params.ROLLBACK_TAG?.trim() ?: params.BRANCH_NAME.trim()})!"
         }
