@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     parameters {
-        choice(name: 'ENVIRONMENT', choices: ['Dev', 'Staging', 'Prod'], description: 'Select target environment')
+        choice(name: 'ENVIRONMENT', choices: ['Staging', 'Prod'], description: 'Select target environment')
         string(name: 'BRANCH_NAME', defaultValue: 'master', description: 'Git branch to build')
         booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip unit tests during build?')
     }
@@ -52,7 +52,7 @@ pipeline {
         stage('Docker Deploy') {
             steps {
                 script {
-                    def port = params.ENVIRONMENT == 'Prod' ? '8087' : (params.ENVIRONMENT == 'Staging' ? '8086' : '8085')
+                    def port = params.ENVIRONMENT == 'Prod' ? '8087' : (params.ENVIRONMENT == 'Staging' ? '8086')
                     def containerName = "jenkinsdemo-${params.ENVIRONMENT.toLowerCase()}"
                     sh """
                         docker stop ${containerName} || true
