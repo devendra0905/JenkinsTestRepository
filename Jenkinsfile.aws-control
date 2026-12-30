@@ -2,10 +2,10 @@ pipeline {
     agent any
 
     parameters {
-        choice(
-            name: 'AWS_REGION',
-            choices: ['ap-southeast-2', 'ap-south-1'],
-            description: 'Target AWS Region'
+        string(
+            name: 'TARGET_ID',
+            defaultValue: '',
+            description: 'ASG Name (for ASG) OR EC2 Instance ID(s) (for EC2)'
         )
         choice(
             name: 'TARGET_TYPE',
@@ -18,14 +18,14 @@ pipeline {
             description: 'Action to perform (default: STATUS for safety)'
         )
         string(
-            name: 'TARGET_ID',
-            defaultValue: '',
-            description: 'ASG Name (for ASG) OR EC2 Instance ID(s) (for EC2)'
-        )
-        string(
             name: 'DESIRED_CAPACITY',
             defaultValue: '1',
             description: 'Desired instance count (used only for SCALE_ASG)'
+        )
+        choice(
+            name: 'AWS_REGION',
+            choices: ['ap-southeast-2', 'ap-south-1'],
+            description: 'Target AWS Region'
         )
         booleanParam(
             name: 'DRY_RUN',
@@ -40,7 +40,8 @@ pipeline {
                 wrap([$class: 'BuildUser']) {
                     echo "Triggered by User: ${env.BUILD_USER ?: 'Automated/Webhook'}"
                     echo "User ID: ${env.BUILD_USER_ID ?: 'N/A'}"
-                    echo "Region: ${params.AWS_REGION} | Type: ${params.TARGET_TYPE} | Action: ${params.ACTION} | DryRun: ${params.DRY_RUN}"
+                    echo "User Email: ${env.BUILD_USER_EMAIL ?: 'Not configured'}"
+                    echo "Target: ${params.TARGET_ID} | Type: ${params.TARGET_TYPE} | Action: ${params.ACTION} | Region: ${params.AWS_REGION} | DryRun: ${params.DRY_RUN}"
                 }
             }
         }
