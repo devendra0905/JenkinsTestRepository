@@ -60,6 +60,7 @@ pipeline {
             steps {
                 script {
                     def cmd = ""
+                    def verifyCmd = ""
 
                     if (params.ACTION == 'STATUS') {
                         if (params.TARGET_TYPE == 'ASG') {
@@ -69,7 +70,8 @@ pipeline {
                         }
                     } else if (params.ACTION == 'SCALE_ASG') {
                         def desired = params.DESIRED_CAPACITY.toInteger()
-                        cmd = "aws autoscaling update-auto-scaling-group --region ${params.AWS_REGION} --auto-scaling-group-name ${params.TARGET_ID} --min-size ${desired == 0 ? 0 : 1} --desired-capacity ${desired}"
+                        cmd = "aws autoscaling update-auto-scaling-group --region ${params.AWS_REGION} --auto-scaling-group-name ${params.TARGET_ID} --min-size ${desired == 0 ? 0 : desired} --desired-capacity ${desired}"
+                        verifyCmd = "aws autoscaling describe-auto-scaling-groups --region ${params.AWS_REGION} --auto-scaling-group-names ${params.TARGET_ID} --query 'AutoScalingGroups[*].{Name:AutoScalingGroupName,Min:MinSize,Max:MaxSize,Desired:DesiredCapacity,Instances:Instances[*].[InstanceId,LifecycleState]}' --output table"
                     } else if (params.ACTION == 'START_EC2') {
                         cmd = "aws ec2 start-instances --region ${params.AWS_REGION} --instance-ids ${params.TARGET_ID}"
                     } else if (params.ACTION == 'STOP_EC2') {
@@ -80,6 +82,10 @@ pipeline {
                         echo "[DRY RUN] Would execute:\n${cmd}"
                     } else {
                         sh "${cmd}"
+                        if (verifyCmd) {
+                            echo "Verifying updated ASG status..."
+                            sh "${verifyCmd}"
+                        }
                     }
                 }
             }
