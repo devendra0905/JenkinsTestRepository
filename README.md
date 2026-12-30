@@ -2,12 +2,25 @@
 
 ## Release Notes
 
+**Date** - **31 December 2026**
+
+**Summary**: Added `JenkinsTest-AWS-Control` (`Jenkinsfile.aws-control`) for safe, parameterized AWS Auto Scaling Group (ASG) scaling and standalone EC2 start/stop automation directly from Jenkins.
+
+Changes & Completed Tasks
+- **AWS Infrastructure Control Pipeline (`Jenkinsfile.aws-control`):**
+  - Added a manual, parameterized Jenkins pipeline (`JenkinsTest-AWS-Control`) to check status, scale AWS Auto Scaling Groups (ASG), and start/stop standalone EC2 instances across `ap-southeast-2` and `ap-south-1` via IAM Instance Profile (no static access keys).
+  - Standardized parameter order: `TARGET_ID` → `TARGET_TYPE` (`ASG`/`EC2`) → `ACTION` (`STATUS`/`SCALE_ASG`/`START_EC2`/`STOP_EC2`) → `SCALE_DIRECTION` (`NONE`/`SCALE_UP`/`SCALE_DOWN`) → `DESIRED_CAPACITY` → `AWS_REGION` → `DRY_RUN`.
+  - Added **directional scaling validation** (`SCALE_UP` requires a count greater than current `DesiredCapacity`; `SCALE_DOWN` requires a lower count).
+  - Enabled `DRY_RUN` mode (default `true`), integrated `BuildUser` audit logging (`BUILD_USER`, `BUILD_USER_ID`, `BUILD_USER_EMAIL`), and added an automatic post-scale `DescribeAutoScalingGroups` verification table.
+  - Implemented an **IMDSv2 self-stop guardrail** in `STOP_EC2` to query the host EC2 metadata instance ID and block accidental self-termination of the Jenkins server.
+
+---
 **Date** - **30 December 2026**
+
+**Summary**: Split automated CI/CD and manual rollback pipelines (`JenkinsTest-Auto-CICD` and `JenkinsTest-Manual-Deploy`), added `master_stable_*` rollback tag validation, resolved production port conflict, and implemented automated Docker image cleanup.
 
 - Added PR validation caller workflow (`.github/workflows/ci-pr-check.yaml`) referencing `CentralGitHubWorkflow/.github/workflows/central-java-docker-ci.yaml@master` for `release` → `master` pull requests.
 - Automated Maven WAR packaging (`mvn clean package -DskipTests`) and Docker image build verification on GitHub-hosted runners before merging into `master`.
-
-**Summary**: Split automated CI/CD and manual rollback pipelines (`JenkinsTest-Auto-CICD` and `JenkinsTest-Manual-Deploy`), added `master_stable_*` rollback tag validation, resolved production port conflict, and implemented automated Docker image cleanup.
 
 Changes & Completed Tasks
 - **CI/CD Pipeline Restructuring (`Jenkinsfile` & `Jenkinsfile.deploy`):**
