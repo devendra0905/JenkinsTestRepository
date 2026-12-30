@@ -46,7 +46,7 @@ pipeline {
                     echo "Triggered by User: ${env.BUILD_USER ?: 'Automated/Webhook'}"
                     echo "User ID: ${env.BUILD_USER_ID ?: 'N/A'}"
                     echo "User Email: ${env.BUILD_USER_EMAIL ?: 'Not configured'}"
-                    echo "Target: ${params.TARGET_ID} \vert{} Type:${params.TARGET_TYPE} | Action: ${params.ACTION} \vert{} Direction:${params.SCALE_DIRECTION} | Region: ${params.AWS_REGION} \vert{} DryRun:${params.DRY_RUN}"
+                    echo "Target: ${params.TARGET_ID} | Type: ${params.TARGET_TYPE} | Action: ${params.ACTION} | Direction: ${params.SCALE_DIRECTION} | Region: ${params.AWS_REGION} | DryRun: ${params.DRY_RUN}"
                 }
             }
         }
@@ -72,19 +72,19 @@ pipeline {
 
                     if (params.ACTION == 'STATUS') {
                         if (params.TARGET_TYPE == 'ASG') {
-                            cmd = "aws autoscaling describe-auto-scaling-groups --region ${params.AWS_REGION} --auto-scaling-group-names${params.TARGET_ID} --query 'AutoScalingGroups[*].{Name:AutoScalingGroupName,Min:MinSize,Max:MaxSize,Desired:DesiredCapacity,Instances:Instances[*].[InstanceId,LifecycleState]}' --output table"
+                            cmd = "aws autoscaling describe-auto-scaling-groups --region ${params.AWS_REGION} --auto-scaling-group-names ${params.TARGET_ID} --query 'AutoScalingGroups[*].{Name:AutoScalingGroupName,Min:MinSize,Max:MaxSize,Desired:DesiredCapacity,Instances:Instances[*].[InstanceId,LifecycleState]}' --output table"
                         } else {
-                            cmd = "aws ec2 describe-instances --region ${params.AWS_REGION} --instance-ids${params.TARGET_ID} --query 'Reservations[*].Instances[*].{ID:InstanceId,State:State.Name,Type:InstanceType,PrivateIP:PrivateIpAddress}' --output table"
+                            cmd = "aws ec2 describe-instances --region ${params.AWS_REGION} --instance-ids ${params.TARGET_ID} --query 'Reservations[*].Instances[*].{ID:InstanceId,State:State.Name,Type:InstanceType,PrivateIP:PrivateIpAddress}' --output table"
                         }
                     } else if (params.ACTION == 'SCALE_ASG') {
                         def desired = params.DESIRED_CAPACITY.toInteger()
                         def currentStr = sh(
-                            script: "aws autoscaling describe-auto-scaling-groups --region ${params.AWS_REGION} --auto-scaling-group-names${params.TARGET_ID} --query 'AutoScalingGroups[0].DesiredCapacity' --output text",
+                            script: "aws autoscaling describe-auto-scaling-groups --region ${params.AWS_REGION} --auto-scaling-group-names ${params.TARGET_ID} --query 'AutoScalingGroups[0].DesiredCapacity' --output text",
                             returnStdout: true
                         ).trim()
                         def current = currentStr.toInteger()
 
-                        echo "Current ASG Desired Capacity: ${current} | Requested: ${desired} \vert{} Direction:${params.SCALE_DIRECTION}"
+                        echo "Current ASG Desired Capacity: ${current} | Requested: ${desired} | Direction: ${params.SCALE_DIRECTION}"
 
                         if (params.SCALE_DIRECTION == 'SCALE_UP' && desired <= current) {
                             error("SCALE_UP selected, but DESIRED_CAPACITY (${desired}) must be GREATER than current capacity (${current}).")
@@ -93,10 +93,10 @@ pipeline {
                             error("SCALE_DOWN selected, but DESIRED_CAPACITY (${desired}) must be LESS than current capacity (${current}).")
                         }
 
-                        cmd = "aws autoscaling update-auto-scaling-group --region ${params.AWS_REGION} --auto-scaling-group-name${params.TARGET_ID} --min-size ${desired == 0 ? 0 : desired} --desired-capacity${desired}"
-                        verifyCmd = "aws autoscaling describe-auto-scaling-groups --region ${params.AWS_REGION} --auto-scaling-group-names${params.TARGET_ID} --query 'AutoScalingGroups[*].{Name:AutoScalingGroupName,Min:MinSize,Max:MaxSize,Desired:DesiredCapacity,Instances:Instances[*].[InstanceId,LifecycleState]}' --output table"
+                        cmd = "aws autoscaling update-auto-scaling-group --region ${params.AWS_REGION} --auto-scaling-group-name ${params.TARGET_ID} --min-size ${desired == 0 ? 0 : desired} --desired-capacity ${desired}"
+                        verifyCmd = "aws autoscaling describe-auto-scaling-groups --region ${params.AWS_REGION} --auto-scaling-group-names ${params.TARGET_ID} --query 'AutoScalingGroups[*].{Name:AutoScalingGroupName,Min:MinSize,Max:MaxSize,Desired:DesiredCapacity,Instances:Instances[*].[InstanceId,LifecycleState]}' --output table"
                     } else if (params.ACTION == 'START_EC2') {
-                        cmd = "aws ec2 start-instances --region ${params.AWS_REGION} --instance-ids${params.TARGET_ID}"
+                        cmd = "aws ec2 start-instances --region ${params.AWS_REGION} --instance-ids ${params.TARGET_ID}"
                     } else if (params.ACTION == 'STOP_EC2') {
                         def selfId = sh(
                             script: "TOKEN=\$(curl -s -X PUT 'http://169.254.169.254/latest/api/token' -H 'X-aws-ec2-metadata-token-ttl-seconds: 60') && curl -s -H \"X-aws-ec2-metadata-token: \$TOKEN\" http://169.254.169.254/latest/meta-data/instance-id",
@@ -106,7 +106,7 @@ pipeline {
                         if (params.TARGET_ID.contains(selfId)) {
                             error("Safety Block: Cannot stop the EC2 instance (${selfId}) hosting Jenkins itself!")
                         }
-                        cmd = "aws ec2 stop-instances --region ${params.AWS_REGION} --instance-ids${params.TARGET_ID}"
+                        cmd = "aws ec2 stop-instances --region ${params.AWS_REGION} --instance-ids ${params.TARGET_ID}"
                     }
 
                     if (params.DRY_RUN && params.ACTION != 'STATUS') {
@@ -125,7 +125,7 @@ pipeline {
 
     post {
         success {
-            echo "AWS Action '${params.ACTION}' (${params.SCALE_DIRECTION}) completed for${params.TARGET_ID}."
+            echo "AWS Action '${params.ACTION}' (${params.SCALE_DIRECTION}) completed for ${params.TARGET_ID}."
         }
         failure {
             echo "AWS Action failed. Check IAM permissions, SCALE_DIRECTION, Region, self-stop guardrail, or TARGET_ID in console output."
