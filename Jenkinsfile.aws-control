@@ -17,6 +17,11 @@ pipeline {
             choices: ['STATUS', 'SCALE_ASG', 'START_EC2', 'STOP_EC2'],
             description: 'Action to perform (default: STATUS for safety)'
         )
+        choice(
+            name: 'SCALE_DIRECTION',
+            choices: ['NONE', 'SCALE_UP', 'SCALE_DOWN'],
+            description: 'For SCALE_ASG only: SCALE_UP (e.g., 1 -> 2) or SCALE_DOWN (e.g., 1 -> 0)'
+        )
         string(
             name: 'DESIRED_CAPACITY',
             defaultValue: '1',
@@ -41,7 +46,7 @@ pipeline {
                     echo "Triggered by User: ${env.BUILD_USER ?: 'Automated/Webhook'}"
                     echo "User ID: ${env.BUILD_USER_ID ?: 'N/A'}"
                     echo "User Email: ${env.BUILD_USER_EMAIL ?: 'Not configured'}"
-                    echo "Target: ${params.TARGET_ID} | Type: ${params.TARGET_TYPE} | Action: ${params.ACTION} | Region: ${params.AWS_REGION} | DryRun: ${params.DRY_RUN}"
+                    echo "Target: ${params.TARGET_ID} | Type: ${params.TARGET_TYPE} | Action: ${params.ACTION} | Direction: ${params.SCALE_DIRECTION} | Region: ${params.AWS_REGION} | DryRun: ${params.DRY_RUN}"
                 }
             }
         }
@@ -51,6 +56,9 @@ pipeline {
                 script {
                     if (!params.TARGET_ID?.trim()) {
                         error("TARGET_ID cannot be empty! Enter an ASG name or EC2 Instance ID.")
+                    }
+                    if (params.ACTION == 'SCALE_ASG' && params.SCALE_DIRECTION == 'NONE') {
+                        error("Please select SCALE_UP or SCALE_DOWN in SCALE_DIRECTION when ACTION is SCALE_ASG.")
                     }
                 }
             }
@@ -70,6 +78,21 @@ pipeline {
                         }
                     } else if (params.ACTION == 'SCALE_ASG') {
                         def desired = params.DESIRED_CAPACITY.toInteger()
+                        def currentStr = sh(
+                            script: "aws autoscaling describe-auto-scaling-groups --region ${params.AWS_REGION} --auto-scaling-group-names ${params.TARGET_ID} --query 'AutoScalingGroups[0].DesiredCapacity' --output text",
+                            returnStdout: true
+                        ).trim()
+                        def current = currentStr.toInteger()
+
+                        echo "Current ASG Desired Capacity: ${current} | Requested: ${desired} | Direction: ${params.SCALE_DIRECTION}"
+
+                        if (params.SCALE_DIRECTION == 'SCALE_UP' && desired <= current) {
+                            error("SCALE_UP selected, but DESIRED_CAPACITY (${desired}) must be GREATER than current capacity (${current}).")
+                        }
+                        if (params.SCALE_DIRECTION == 'SCALE_DOWN' && desired >= current) {
+                            error("SCALE_DOWN selected, but DESIRED_CAPACITY (${desired}) must be LESS than current capacity (${current}).")
+                        }
+
                         cmd = "aws autoscaling update-auto-scaling-group --region ${params.AWS_REGION} --auto-scaling-group-name ${params.TARGET_ID} --min-size ${desired == 0 ? 0 : desired} --desired-capacity ${desired}"
                         verifyCmd = "aws autoscaling describe-auto-scaling-groups --region ${params.AWS_REGION} --auto-scaling-group-names ${params.TARGET_ID} --query 'AutoScalingGroups[*].{Name:AutoScalingGroupName,Min:MinSize,Max:MaxSize,Desired:DesiredCapacity,Instances:Instances[*].[InstanceId,LifecycleState]}' --output table"
                     } else if (params.ACTION == 'START_EC2') {
@@ -94,10 +117,10 @@ pipeline {
 
     post {
         success {
-            echo "AWS Action '${params.ACTION}' completed for ${params.TARGET_ID}."
+            echo "AWS Action '${params.ACTION}' (${params.SCALE_DIRECTION}) completed for ${params.TARGET_ID}."
         }
         failure {
-            echo "AWS Action failed. Check IAM permissions, Region, or TARGET_ID in console output."
+            echo "AWS Action failed. Check IAM permissions, SCALE_DIRECTION, Region, or TARGET_ID in console output."
         }
     }
 }
