@@ -12,11 +12,12 @@ This pipeline deploys dynamically based on the selected `ENVIRONMENT` parameter:
 | **Prod** | `jenkinsdemo-prod` | `8087` | `8080` | `http://<your-server-host>:8087/` |
 
 ## Repository Structure
-* `.github/` — Centralized configuration and reusable GitHub Actions workflows connected to `CentralGitHubWorkflow`.
+* `.github/` — Centralized configuration and reusable GitHub Actions workflows connected to `CentralGitHubWorkflow`. (includes `ci-pr-check.yaml` for automated Maven & Docker PR validation)
 * `docs/` — Supporting documentation and command logs.
 * `src/main/webapp/` — Web application source files (`index.jsp`, `WEB-INF/web.xml`).
 * `Dockerfile` — Builds the Tomcat 9 container image with `jenkinsdemo.war` deployed as `ROOT.war`.
 * `Jenkinsfile` — Declarative CI/CD pipeline with parameterized multi-environment Docker deployment (`Staging` on `8086`, `Prod` on `8087`).
+* `Jenkinsfile.deploy` — Manual deployment and rollback pipeline using validated `master_stable_*` tags.
 * `pom.xml` — Maven project configuration and build dependencies.
 * `index.html` — Sample static web page used for Jenkins build and deployment demos.
 * `README.md` — Repository overview and structure.
