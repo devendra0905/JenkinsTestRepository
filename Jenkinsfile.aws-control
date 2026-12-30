@@ -1,0 +1,96 @@
+pipeline {
+    agent any
+
+    parameters {
+        choice(
+            name: 'AWS_REGION',
+            choices: ['ap-southeast-2', 'ap-south-1'],
+            description: 'Target AWS Region'
+        )
+        choice(
+            name: 'TARGET_TYPE',
+            choices: ['ASG', 'EC2'],
+            description: 'Select Auto Scaling Group or standalone EC2'
+        )
+        choice(
+            name: 'ACTION',
+            choices: ['STATUS', 'SCALE_ASG', 'START_EC2', 'STOP_EC2'],
+            description: 'Action to perform (default: STATUS for safety)'
+        )
+        string(
+            name: 'TARGET_ID',
+            defaultValue: '',
+            description: 'ASG Name (for ASG) OR EC2 Instance ID(s) (for EC2)'
+        )
+        string(
+            name: 'DESIRED_CAPACITY',
+            defaultValue: '1',
+            description: 'Desired instance count (used only for SCALE_ASG)'
+        )
+        booleanParam(
+            name: 'DRY_RUN',
+            defaultValue: true,
+            description: 'If checked, only prints the command without executing'
+        )
+    }
+
+    stages {
+        stage('Build Info') {
+            steps {
+                wrap([$class: 'BuildUser']) {
+                    echo "Triggered by User: ${env.BUILD_USER ?: 'Automated/Webhook'}"
+                    echo "User ID: ${env.BUILD_USER_ID ?: 'N/A'}"
+                    echo "Region: ${params.AWS_REGION} | Type: ${params.TARGET_TYPE} | Action: ${params.ACTION} | DryRun: ${params.DRY_RUN}"
+                }
+            }
+        }
+
+        stage('Validate Input') {
+            steps {
+                script {
+                    if (!params.TARGET_ID?.trim()) {
+                        error("TARGET_ID cannot be empty! Enter an ASG name or EC2 Instance ID.")
+                    }
+                }
+            }
+        }
+
+        stage('Execute AWS Action') {
+            steps {
+                script {
+                    def cmd = ""
+
+                    if (params.ACTION == 'STATUS') {
+                        if (params.TARGET_TYPE == 'ASG') {
+                            cmd = "aws autoscaling describe-auto-scaling-groups --region ${params.AWS_REGION} --auto-scaling-group-names ${params.TARGET_ID} --query 'AutoScalingGroups[*].{Name:AutoScalingGroupName,Min:MinSize,Max:MaxSize,Desired:DesiredCapacity,Instances:Instances[*].[InstanceId,LifecycleState]}' --output table"
+                        } else {
+                            cmd = "aws ec2 describe-instances --region ${params.AWS_REGION} --instance-ids ${params.TARGET_ID} --query 'Reservations[*].Instances[*].{ID:InstanceId,State:State.Name,Type:InstanceType,PrivateIP:PrivateIpAddress}' --output table"
+                        }
+                    } else if (params.ACTION == 'SCALE_ASG') {
+                        def desired = params.DESIRED_CAPACITY.toInteger()
+                        cmd = "aws autoscaling update-auto-scaling-group --region ${params.AWS_REGION} --auto-scaling-group-name ${params.TARGET_ID} --min-size ${desired == 0 ? 0 : 1} --desired-capacity ${desired}"
+                    } else if (params.ACTION == 'START_EC2') {
+                        cmd = "aws ec2 start-instances --region ${params.AWS_REGION} --instance-ids ${params.TARGET_ID}"
+                    } else if (params.ACTION == 'STOP_EC2') {
+                        cmd = "aws ec2 stop-instances --region ${params.AWS_REGION} --instance-ids ${params.TARGET_ID}"
+                    }
+
+                    if (params.DRY_RUN && params.ACTION != 'STATUS') {
+                        echo "[DRY RUN] Would execute:\n${cmd}"
+                    } else {
+                        sh "${cmd}"
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "AWS Action '${params.ACTION}' completed for ${params.TARGET_ID}."
+        }
+        failure {
+            echo "AWS Action failed. Check IAM permissions, Region, or TARGET_ID in console output."
+        }
+    }
+}
